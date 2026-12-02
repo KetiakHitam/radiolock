@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.7.3';
+  const VERSION = '1.7.4';
   const HELPER = 'http://127.0.0.1:47800';
   const SID = Math.random().toString(36).slice(2, 10);
   const YT_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -1877,6 +1877,8 @@
       const o = JSON.parse(new TextDecoder().decode(pt));
       const nm = String(o.n || '').slice(0, 40), hr = String(o.h || '').slice(0, 40);
       if (!nm && !hr) return;
+      const prev = share.peers[m.from];
+      if (prev && peerId(prev) !== peerId({ n: nm, h: hr })) shareGone(m.from);
       share.peers[m.from] = { n: nm, h: hr };
       const idm = /^y:([A-Za-z0-9_-]{11})$/.exec(String(o.c || ''));
       let bs = String(o.b || '');
@@ -1888,10 +1890,14 @@
     }).catch(() => { /* note from another room key or tampered, ignored by design */ });
   }
 
+  function peerId(p) { return (p.n || p.h).trim().toLowerCase(); }
+
   function shareGone(from) {
     const p = share.peers[from];
     if (!p) return;
     delete share.peers[from];
+    // The same player is already back on a new connection.
+    if (Object.values(share.peers).some((o) => peerId(o) === peerId(p))) return;
     send('peer', { n: p.n, h: p.h, id: '', t: '', off: true, b: '', p: -1, age: 0 });
   }
 
